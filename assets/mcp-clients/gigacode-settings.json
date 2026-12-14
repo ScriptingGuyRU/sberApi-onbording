@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "sberapi-sandbox-statement": {
+      "url": "https://fintech-test.sberbank.ru:9443/fintech/api/statement/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SBERAPI_ACCESS_TOKEN}"
+      }
+    },
+    "sberapi-sandbox-client-info": {
+      "url": "https://fintech-test.sberbank.ru:9443/fintech/api/client-info/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SBERAPI_ACCESS_TOKEN}"
+      }
+    }
+  }
+}

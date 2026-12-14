@@ -1,0 +1,208 @@
+{
+  "catalog_version": 2,
+  "reviewed_at": "2026-12-14",
+  "transport": {
+    "type": "remote-http-endpoint",
+    "note": "Документация Sber API по MCP не фиксирует транспорт явно. Адреса заканчиваются на /mcp и используются как remote-эндпоинт поверх HTTPS с обязательным клиентским сертификатом (mTLS). Заголовок авторизации: Authorization: Bearer <access_token>.",
+    "auth": {
+      "tls_client_certificate": "pkcs12 (.p12), привязан к client_id, срок 12 месяцев",
+      "header": "Authorization: Bearer $SBERAPI_ACCESS_TOKEN"
+    }
+  },
+  "environments": {
+    "sandbox": {
+      "title": "Песочница API",
+      "base_url": "https://fintech-test.sberbank.ru:9443",
+      "note": "Изолированный стенд, синтетические данные, нагрузочное тестирование запрещено. Настройки и тестовые учётные записи — в личном кабинете Sber API."
+    },
+    "prod": {
+      "title": "Промышленный контур",
+      "base_url": "https://fintech.sberbank.ru:9443",
+      "note": "Требует активированного промышленного полигона и промышленного TLS-сертификата."
+    }
+  },
+  "servers": {
+    "payment": {
+      "title": "Рублевое платежное поручение",
+      "package_id": "mcp.payment",
+      "path": "/fintech/api/business-payments/mcp",
+      "source_url": "https://developers.sber.ru/docs/ru/sber-api/mcp/mcp-payment",
+      "source_reviewed": "2026-10-21",
+      "required_scopes": ["MCP_COMMON", "MCP_PAYMENT"],
+      "tools": [
+        {
+          "name": "correspondent_rur.get",
+          "risk": "read",
+          "title": "Получение реквизитов контрагента",
+          "args_required": ["searchCriteria"],
+          "note": "searchCriteria: ИНН (10 или 12 цифр), ФИО двумя-тремя словами кириллицей или наименование. Возвращает наименование, ИНН, КПП, статус подписания контрагента и рублёвые счета с БИК и корсчётом."
+        },
+        {
+          "name": "rur_payment.create_invoice",
+          "risk": "draft",
+          "title": "Создание черновика платёжного поручения",
+          "args_required": [
+            "externalId",
+            "amount",
+            "purpose",
+            "payeeAccount",
+            "payeeBankBic",
+            "payeeBankCorrAccount",
+            "payeeInn",
+            "payeeKpp",
+            "payeeName"
+          ],
+          "args_optional": ["creditContractNumber"],
+          "note": "externalId — UUID, генерируется клиентом, уникален на каждый платёж. amount строго положительная. Созданный документ — черновик: требует подписи клиента в СберБизнес, без подписи не исполняется."
+        },
+        {
+          "name": "rur_payment.get_state",
+          "risk": "read",
+          "title": "Статус платёжного поручения",
+          "args_required": ["externalId"],
+          "rate_limit": "не чаще 5 вызовов в секунду",
+          "note": "Возвращает только текущий статус, историю не отдаёт. При ошибке показывать пользователю поле bankComment."
+        },
+        {
+          "name": "rur_payment.get_credit_info",
+          "risk": "read",
+          "title": "Информация о возобновляемой кредитной линии",
+          "args_required": [],
+          "note": "Автоматизировано для ММБ; для КСБ требуется распоряжение в СберБизнесе."
+        }
+      ]
+    },
+    "statement": {
+      "title": "Выписка",
+      "package_id": "mcp.statement",
+      "path": "/fintech/api/statement/mcp",
+      "source_url": "https://developers.sber.ru/docs/ru/sber-api/mcp/mcp-statement",
+      "required_scopes": ["MCP_COMMON", "MCP_STATEMENT"],
+      "tools": [
+        {
+          "name": "statement.get_summary",
+          "risk": "read",
+          "title": "Сводка выписки",
+          "note": "Суммы в сводке приходят JSON-числом (проверено на REST v2 2026-12-07)."
+        },
+        {
+          "name": "statement.get_rur_transactions",
+          "risk": "read",
+          "title": "Операции выписки",
+          "note": "Списочный метод: страница начинается с 1. Суммы приходят строкой (\"1000.10\")."
+        },
+        {
+          "name": "statement.get_rur_increment",
+          "risk": "read",
+          "title": "Инкрементальная выборка операций",
+          "note": "Точную семантику брать из описания в tools/list."
+        }
+      ]
+    },
+    "client_info": {
+      "title": "Информация о клиенте",
+      "package_id": "mcp.client_info",
+      "path": "/fintech/api/client-info/mcp",
+      "source_url": "https://developers.sber.ru/docs/ru/sber-api/mcp/mcp-client-info",
+      "required_scopes": ["MCP_COMMON", "MCP_CLIENT_INFO"],
+      "tools": [
+        {
+          "name": "accounts.get_list",
+          "risk": "read",
+          "title": "Список счетов организации",
+          "note": "Обычно первый вызов сессии: даёт номера счетов для выписки и платежей."
+        },
+        {
+          "name": "client_info.get_requisites",
+          "risk": "read",
+          "title": "Реквизиты компании"
+        },
+        {
+          "name": "client_info.get_card_index",
+          "risk": "read",
+          "title": "Данные о картах клиента",
+          "note": "Состав полей уточнить по tools/list."
+        }
+      ]
+    },
+    "encashment": {
+      "title": "Инкассация",
+      "package_id": "mcp.encashment",
+      "path": "/fintech/api/encashment/mcp",
+      "source_url": "https://developers.sber.ru/docs/ru/sber-api/mcp/mcp-encashment",
+      "required_scopes": ["MCP_COMMON", "MCP_ENCASHMENT"],
+      "tools": [
+        {
+          "name": "encashment.get_contracts_list",
+          "risk": "read",
+          "title": "Договоры инкассации"
+        },
+        {
+          "name": "encashment.get_objects_list_by_contract",
+          "risk": "read",
+          "title": "Объекты по договору инкассации"
+        }
+      ]
+    },
+    "placement": {
+      "title": "Депозиты и неснижаемый остаток",
+      "package_id": "mcp.placement",
+      "path": "/fintech/api/placement/mcp",
+      "source_url": "https://developers.sber.ru/docs/ru/sber-api/mcp/mcp-placement",
+      "required_scopes": ["MCP_COMMON", "MCP_COMMERCIAL_OFFERS"],
+      "tools": [
+        {
+          "name": "deposit.get_commercial_offers",
+          "risk": "read",
+          "title": "Одобренные предложения по депозитам"
+        },
+        {
+          "name": "minimum_balance.get_commercial_offers",
+          "risk": "read",
+          "title": "Предложения по неснижаемому остатку"
+        }
+      ]
+    }
+  },
+  "status_codes": {
+    "payment_final_success": ["IMPLEMENTED"],
+    "payment_final_failure": [
+      "DELETED",
+      "INVALIDEDS",
+      "RECALL",
+      "REQUESTED_RECALL",
+      "REFUSEDBYBANK",
+      "REFUSEDBYABS",
+      "REFUSED_BY_RZK",
+      "REQUISITEERROR",
+      "FRAUDDENY"
+    ],
+    "payment_intermediate": [
+      "CREATED",
+      "DELIVERED",
+      "SENDING_TO_RZK",
+      "DELIVERED_RZK",
+      "PROCESSING_RZK",
+      "TO_PROCESSING_RZK",
+      "ACCEPTED",
+      "ACCEPTED_BY_ABS",
+      "FRAUDSENT",
+      "FRAUDALLOW",
+      "FRAUDREVIEW",
+      "FRAUDSMS",
+      "SIGNED",
+      "PARTSIGNED",
+      "CARD2",
+      "DELAYED",
+      "NOT_ACCEPTED_RZK",
+      "RZK_SIGN_ERROR",
+      "CHECKERROR"
+    ],
+    "signing_link_template": "{base}/ic/ufs/rpp-light/index.html#/payment-creator/{externalId}",
+    "signing_link_bases": {
+      "sandbox": "https://efs-sbbol-ift-web.testsbi.sberbank.ru:9443",
+      "prod_sms_user": "https://sbi.sberbank.ru:9443",
+      "prod_token_user": "http://localhost:28016"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "sberapi-sandbox-statement": {
+      "command": "python3",
+      "args": [
+        "/ABSOLUTE_PATH_TO/sberapi-start-mcp-skill/scripts/mcp_tls_proxy.py"
+      ],
+      "env": {
+        "SBERAPI_ENV": "sandbox",
+        "SBERAPI_SERVER": "statement",
+        "SBERAPI_ACCESS_TOKEN": "ВСТАВЬ_ACCESS_TOKEN",
+        "SBERAPI_PFX_PATH": "/ABSOLUTE_PATH_TO/certs/client.p12",
+        "SBERAPI_PFX_PASSWORD": "ВСТАВЬ_ПАРОЛЬ_К_КОНТЕЙНЕРУ",
+        "SBERAPI_CA_BUNDLE": "/ABSOLUTE_PATH_TO/certs/sber-chain.pem"
+      }
+    }
+  }
+}

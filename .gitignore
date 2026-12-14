@@ -1,0 +1,24 @@
+# Секреты и материалы для их получения
+*.p12
+*.pfx
+*.pem
+*.key
+*.csr
+*.cer
+.env
+.env.*
+!.env.example
+certs/
+
+# Артефакты проверки
+sber-chain/
+chain_prom/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Система
+.DS_Store
