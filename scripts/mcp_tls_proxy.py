@@ -7,7 +7,7 @@ Claude Desktop, Cursor и подобные. Клиент говорит с об�
 
 Переменные окружения (см. assets/env.example):
   SBERAPI_ENV            sandbox | prod          (по умолчанию sandbox)
-  SBERAPI_SERVER         payment | statement | client_info | encashment | placement
+  SBERAPI_SERVER         payment | invoice | statement | client_info | encashment | placement
   SBERAPI_ACCESS_TOKEN   access_token пользователя СберБизнес
   SBERAPI_PFX_PATH       путь к контейнеру .p12
   SBERAPI_PFX_PASSWORD   пароль к контейнеру
@@ -30,6 +30,7 @@ import tempfile
 
 PATHS = {
     "payment": "/fintech/api/business-payments/mcp",
+    "invoice": "/fintech/api/business-payments/mcp",
     "statement": "/fintech/api/statement/mcp",
     "client_info": "/fintech/api/client-info/mcp",
     "encashment": "/fintech/api/encashment/mcp",

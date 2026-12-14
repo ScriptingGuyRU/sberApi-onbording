@@ -21,10 +21,13 @@
 | Направление | Путь |
 |---|---|
 | Рублевое платежное поручение | `/fintech/api/business-payments/mcp` |
+| Счет на оплату | `/fintech/api/business-payments/mcp` (тот же адрес, направление задаётся scope `BILL_INVOICE`) |
 | Выписка | `/fintech/api/statement/mcp` |
 | Информация о клиенте | `/fintech/api/client-info/mcp` |
 | Инкассация | `/fintech/api/encashment/mcp` |
 | Депозиты и неснижаемый остаток | `/fintech/api/placement/mcp` |
+
+Сверка путей и инструментов — 2026-12-14 по страницам `mcp/*`. Направлений шесть, адресов пять: счета на оплату и платёжные поручения используют один эндпоинт.
 
 ## Методы авторизации
 
@@ -77,7 +80,7 @@
 
 Раздел подключения: `https://developers.sber.ru/docs/ru/sber-api/start/overview` и соседние страницы `connection-api`, `lk`, `connect`, `personal-area`, `recommendations`, `sandbox`, `prom-stand`, `oauth`, `tls`, `eds-in-api`, `webhooks/overview`, `styleguide`.
 
-Раздел MCP: `https://developers.sber.ru/docs/ru/sber-api/mcp/overview` и страницы серверов `mcp-payment`, `mcp-statement`, `mcp-client-info`, `mcp-encashment`, `mcp-placement`.
+Раздел MCP: `https://developers.sber.ru/docs/ru/sber-api/mcp/overview` и страницы серверов `mcp-payment`, `mcp-payment-invoice`, `mcp-statement`, `mcp-client-info`, `mcp-encashment`, `mcp-placement`.
 
 Условия канала: Приложение «Условия предоставления канала Sber API» — `https://www.sberbank.ru/common/img/uploaded/files/pdf/legal/remote_business/usl_sbbol.pdf`.
 

@@ -25,11 +25,12 @@ SERVER="${1:-${SBERAPI_SERVER:-statement}}"
 
 case "$SERVER" in
   payment)     path="/fintech/api/business-payments/mcp" ;;
+  invoice)     path="/fintech/api/business-payments/mcp" ;;
   statement)   path="/fintech/api/statement/mcp" ;;
   client_info) path="/fintech/api/client-info/mcp" ;;
   encashment)  path="/fintech/api/encashment/mcp" ;;
   placement)   path="/fintech/api/placement/mcp" ;;
-  *) bad "неизвестное направление '$SERVER'. Доступны: payment, statement, client_info, encashment, placement"; exit 2 ;;
+  *) bad "неизвестное направление '$SERVER'. Доступны: payment, invoice, statement, client_info, encashment, placement"; exit 2 ;;
 esac
 
 if [ "$SBERAPI_ENV" = "prod" ]; then
@@ -147,9 +148,10 @@ printf '%s\n' "$tools" | sed '/^$/d' | sed 's/^/      /'
 
 expected_statement="statement.get_rur_increment statement.get_rur_transactions statement.get_summary"
 expected_payment="correspondent_rur.get rur_payment.create_invoice rur_payment.get_credit_info rur_payment.get_state"
+expected_invoice="invoice.create invoice.get_details invoice.get_state"
 expected_client_info="accounts.get_list client_info.get_card_index client_info.get_requisites"
 expected_encashment="encashment.get_contracts_list encashment.get_objects_list_by_contract"
-expected_placement="deposit.get_commercial_offers minimum_balance.get_commercial_offers"
+expected_placement="deposit.get_autoquote deposit.get_commercial_offers minimum_balance.get_autoquote minimum_balance.get_commercial_offers"
 eval "expected=\$expected_$SERVER"
 
 missing_tools=""
@@ -161,6 +163,7 @@ printf '\n=== Итог ===\n'
 if [ -n "$missing_tools" ]; then
   warn "в списке нет ожидаемых инструментов:$missing_tools"
   info "варианты: банк переименовал инструмент (сверь со страницей направления), либо доступ урезан по scope"
+  info "частный случай scope: автокотировка в placement требует DEPOSIT_REQUEST и MINIMUMBALANCE_REQUEST, счёт на оплату требует BILL_INVOICE"
 else
   ok "ожидаемые инструменты присутствуют — можно делать первый читающий вызов (references/mcp-prompty.md)"
 fi

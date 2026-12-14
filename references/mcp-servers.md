@@ -1,12 +1,13 @@
 # Каталог MCP-серверов и инструментов
 
-Машиночитаемая копия: `assets/mcp-servers.json`. Здесь — человеческое описание, поля и правила вызова. Источники: страницы `developers.sber.ru/docs/ru/sber-api/mcp/*` (сверка 2026-12-06, страница РПП — 21.10.2026).
+Машиночитаемая копия: `assets/mcp-servers.json`. Здесь — человеческое описание, поля и правила вызова. Источники: страницы `developers.sber.ru/docs/ru/sber-api/mcp/*` (сверка всех шести серверов 2026-12-14).
 
 Общее для всех серверов:
 
 - доступ по mTLS + `Authorization: Bearer <access_token>`;
 - scope обязательно содержит `MCP_COMMON` плюс сервисный scope направления;
-- инструменты пометки **read** ничего не меняют; пометка **draft** создаёт документ, требующий подписи клиента.
+- инструменты пометки **read** ничего не меняют; пометка **draft** создаёт документ, требующий подписи клиента;
+- каждый инструмент, а не только статусы платежей, банк советует вызывать **не чаще 5 раз в секунду** — это рекомендация страниц направлений, а не жёсткий лимит шлюза.
 
 ## Информация о клиенте
 
@@ -14,9 +15,11 @@ Scope: `MCP_COMMON` + `MCP_CLIENT_INFO`. Сегмент пути: `/fintech/api/
 
 | Инструмент | Что делает | Вход | Риск |
 |---|---|---|---|
-| `accounts.get_list` | список счетов организации | — | read |
-| `client_info.get_requisites` | реквизиты компании: наименование, ИНН, КПП, ОГРН, адрес | — | read |
-| `client_info.get_card_index` | данные о картах клиента (точный состав полей уточни по `tools/list`) | — | read |
+| `accounts.get_list` | список счетов организации | `accountNumbers`, `status` (открытые/закрытые), `includeBlocks` | read |
+| `client_info.get_requisites` | реквизиты компании: наименование, ИНН, КПП, ОГРН, адрес | фильтр полей: `inn`, `kpps`, `ogrn`, `okpo`, `okato`, `name`, `orgForm`, `addresses`, `resident`, `taxationSystem`, `dboContracts`, `branch`, `territorialBank`, `okved` и другие | read |
+| `client_info.get_card_index` | данные о картах клиента | `accountNumbers` | read |
+
+Обязательность параметров страницы документации не помечают — состав ответа всё равно сверяй с `tools/list`.
 
 С этого сервера обычно начинают: он отвечает на «какие у нас счета и какие реквизиты» и даёт номера счетов для выписки и платежей.
 
@@ -24,13 +27,13 @@ Scope: `MCP_COMMON` + `MCP_CLIENT_INFO`. Сегмент пути: `/fintech/api/
 
 Scope: `MCP_COMMON` + `MCP_STATEMENT`. Сегмент `/fintech/api/statement/mcp`.
 
-| Инструмент | Что делает | Риск |
-|---|---|---|
-| `statement.get_summary` | сводка по выписке за дату | read |
-| `statement.get_rur_transactions` | операции выписки, списочно | read |
-| `statement.get_rur_increment` | инкрементальная (дополнительная) выборка операций | read |
+| Инструмент | Что делает | Обязательный вход | Риск |
+|---|---|---|---|
+| `statement.get_summary` | сводка по выписке за дату | `accountNumber`, `statementDate` | read |
+| `statement.get_rur_transactions` | операции выписки, списочно | `accountNumber`, `statementDate`, `page` | read |
+| `statement.get_rur_increment` | операции, изменённые после указанной отметки времени | `lastModifyDate`, `accountNumber`, `page` | read |
 
-Назначение третьего инструмента по названию понято не полностью: точную семантику бери из описания в ответе `tools/list` (его печатает `scripts/check_mcp.sh`), не пересказывай клиенту догадку.
+Разница двух списочных инструментов (страница `mcp-statement`, сверка 2026-12-14): `get_rur_transactions` отвечает на «что было в выписке за дату», `get_rur_increment` — на «что изменилось с момента прошлого опроса». Для догружения изменившихся операций за день бери `get_rur_increment`, а не перечитывай выписку целиком.
 
 Практика: номер счёта и дата обязательны; пагинация — страница от 1; суммы в сводке приходят числом, в операциях строкой (проверено прогоном 2026-12-07 на REST-пути v2, см. `pesochnitsa.md`). Не суммируй операции на глаз — проси агента считать и показывать формулу.
 
@@ -151,19 +154,48 @@ Scope: `MCP_COMMON` + `MCP_PAYMENT`. Сегмент `/fintech/api/business-payme
 
 Scope: `MCP_COMMON` + `MCP_ENCASHMENT`. Сегмент `/fintech/api/encashment/mcp`.
 
-| Инструмент | Что делает | Риск |
-|---|---|---|
-| `encashment.get_contracts_list` | список договоров инкассации | read |
-| `encashment.get_objects_list_by_contract` | объекты (точки) по договору | read |
+| Инструмент | Что делает | Вход | Риск |
+|---|---|---|---|
+| `encashment.get_contracts_list` | список договоров инкассации | `page` (от 1) обязательно; `beginDateFrom`, `beginDateTo` (формат `1985-02-28`), `isActual` | read |
+| `encashment.get_objects_list_by_contract` | объекты (точки) по договору | `contractId` (до 50 символов) и `page` (от 1) обязательно; `isActual` | read |
 
 ## Депозиты и неснижаемый остаток
 
-Scope: `MCP_COMMON` + `MCP_COMMERCIAL_OFFERS`. Сегмент `/fintech/api/placement/mcp`.
+Scope: `MCP_COMMON` + `MCP_COMMERCIAL_OFFERS`, для автокотировки дополнительно `DEPOSIT_REQUEST` и `MINIMUMBALANCE_REQUEST`. Сегмент `/fintech/api/placement/mcp`.
 
-| Инструмент | Что делает | Риск |
-|---|---|---|
-| `deposit.get_commercial_offers` | одобренные предложения по депозитам | read |
-| `minimum_balance.get_commercial_offers` | предложения по неснижаемому остатку | read |
+| Инструмент | Что делает | Нужно из scope | Риск |
+|---|---|---|---|
+| `deposit.get_commercial_offers` | одобренные предложения по депозитам | `MCP_COMMERCIAL_OFFERS` | read |
+| `deposit.get_autoquote` | расчёт ставки по депозиту под сумму и срок | `DEPOSIT_REQUEST` | draft |
+| `minimum_balance.get_commercial_offers` | предложения по неснижаемому остатку | `MCP_COMMERCIAL_OFFERS` | read |
+| `minimum_balance.get_autoquote` | расчёт неснижаемого остатка | `MINIMUMBALANCE_REQUEST` | draft |
+
+Инструменты автокотировки считают условия, а не открывают сделку: договор депозита и условие по неснижаемому остатку клиент заключает в СберБизнесе. Если в `tools/list` есть только `*_get_commercial_offers`, а автокотировки нет — сервису не хватает `DEPOSIT_REQUEST`/`MINIMUMBALANCE_REQUEST`, это корректирующее заявление (см. `podklyuchenie-sber-api.md`, раздел «После заявления»).
+
+## Счет на оплату
+
+Scope: `MCP_COMMON` + `BILL_INVOICE`. Сегмент **тот же, что у рублёвого платежного поручения**: `/fintech/api/business-payments/mcp`.
+
+| Инструмент | Что делает | Обязательный вход | Риск |
+|---|---|---|---|
+| `invoice.create` | создание счёта на оплату | `payeeRequisites` (счёт получателя, БИК), `issueDate`, `services[]`, `totalAmount`, `currency`, `payerRequisites` | draft |
+| `invoice.get_details` | детальная форма счёта | `paymentInvoiceId` | read |
+| `invoice.get_state` | статус счёта | `paymentInvoiceId` | read |
+
+Два факта, которые надо держать в голове:
+
+1. **Один адрес — два направления.** Счета на оплату и платёжные поручения живут на одном эндпоинте, какой набор инструментов отдаст `tools/list`, решает scope сервиса. Сервер с `MCP_PAYMENT` и сервер с `BILL_INVOICE` — это один URL и разные наборы инструментов; описывай их в конфиге отдельными записями, чтобы клиент видел, чем он реально пользуется.
+2. **Счёт на оплату — не платеж.** `invoice.create` создаёт документ-требование; деньги никуда не списываются. Не путай его с `rur_payment.create_invoice` и не называй его «платежом» в ответах клиенту.
+
+Формальные ограничения `invoice.create` (страница `mcp-payment-invoice`, сверка 2026-12-14):
+
+- `services` — не менее одного элемента; в элементе обязательны `name`, `quantity`, `price`, `amount`, `unit.code`, `unit.name`; `amount = quantity * price` с округлением до 2 знаков; `totalAmount` обязан равняться сумме `amount` всех позиций;
+- `currency` — ровно три заглавные буквы ISO 4217 (`RUB`);
+- даты `issueDate` и `payDate` — ISO 8601 с часовым поясом, вида `2026-11-25T08:30:00Z`;
+- `payeeRequisites.account` и `bankAccount` — ровно 20 цифр, `bic` — ровно 9 цифр;
+- `payerRequisites.type`: `LEGAL_ENTITY` (нужны `legalName`, `inn` 10 цифр, `kpp` 9 цифр), `ENTREPRENEUR` (`legalName`, `inn` 12 цифр), `PHYSICAL_PERSON` (`firstName`, `lastName`, ИНН необязателен);
+- `email` обязателен при `sendEmail=true`, `phoneNumber` — при `sendSms=true`; телефон 10–15 цифр без `+`, пробелов и скобок; до трёх адресов через запятую;
+- НДС `vat` допускается в значениях 0, 5, 7, 10, 20, 22.
 
 ## Типовые цепочки
 
@@ -173,5 +205,7 @@ Scope: `MCP_COMMON` + `MCP_COMMERCIAL_OFFERS`. Сегмент `/fintech/api/plac
 | «Покажи выручку за неделю» | `accounts.get_list` → `statement.get_rur_transactions` с пагинацией → суммирование агентом |
 | «Заплати поставщику» | `correspondent_rur.get` → подтверждение пользователем → `rur_payment.create_invoice` → ссылка на подпись → `rur_payment.get_state` |
 | «Есть ли кредитка?» | `rur_payment.get_credit_info` |
+| «Выставь поставщику счёт на оплату» | `correspondent_rur.get` → подтверждение пользователя → `invoice.create` → `invoice.get_state` |
 | «Какие точки сдаёте на инкассацию?» | `encashment.get_contracts_list` → `encashment.get_objects_list_by_contract` |
 | «Куда положить свободные деньги?» | `deposit.get_commercial_offers`, `minimum_balance.get_commercial_offers` |
+| «Под какую ставку возьмёте депозит?» | `deposit.get_commercial_offers` → `deposit.get_autoquote` (нужен `DEPOSIT_REQUEST`) |
